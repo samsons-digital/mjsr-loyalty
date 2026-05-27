@@ -2153,20 +2153,43 @@ function dupCNIC(a, b) {
   return a.trim() === b.trim();
 }
 
-function applyMemberFilter() {
+async function applyMemberFilter() {
   const filter = document.getElementById('memberDupFilter').value;
   const badge  = document.getElementById('memberFilterBadge');
+  const list   = document.getElementById('memberList');
 
   if (filter === 'all') {
     badge.textContent = '';
+    document.getElementById('memberPagination').style.display = '';
     loadAdminMembers();
     return;
   }
 
+  // If cache empty, auto-load all members first
   if (allMembersCache.length === 0) {
-    badge.textContent = 'Load all members first using the All button';
-    return;
+    badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Loading all members...';
+    list.innerHTML  = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Loading all members for analysis...</div>';
+    document.getElementById('memberPagination').innerHTML = '';
+    // Load all pages into cache
+    let page = 1, total = 999;
+    while (allMembersCache.length < total) {
+      const res = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page });
+      if (!res.ok) break;
+      cacheMembersForFilter(res.members);
+      total = res.total;
+      page++;
+      if (page > 40) break; // safety cap
+    }
   }
+
+  // Show loading state immediately so user sees feedback
+  badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Analysing ' + allMembersCache.length + ' members...';
+  list.innerHTML  = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Running duplicate checks...</div>';
+  document.getElementById('memberPagination').innerHTML = '';
+  document.getElementById('memberPagination').style.display = 'none';
+
+  // Yield to browser to render loading state before heavy computation
+  await new Promise(r => setTimeout(r, 50));
 
   const flagged = new Set();
 
@@ -2184,14 +2207,11 @@ function applyMemberFilter() {
   const results = allMembersCache.filter(m => flagged.has(m.memberID));
   badge.textContent = results.length + ' suspicious member' + (results.length !== 1 ? 's' : '') + ' found';
 
-  const list = document.getElementById('memberList');
   if (results.length === 0) {
     list.innerHTML = '<div style="text-align:center;padding:24px;color:#6B7280;font-size:13px;">No near-duplicates found for this filter.</div>';
-    document.getElementById('memberPagination').innerHTML = '';
     return;
   }
 
-  // Render with red highlight on flagged rows
   list.innerHTML = results.map(m => `
     <div class="member-row" style="border-left:3px solid #dc2626;background:#fff5f5;">
       <div class="member-row-avatar" style="background:linear-gradient(135deg,#dc2626,#991b1b);">${m.name.charAt(0).toUpperCase()}</div>
@@ -2200,19 +2220,13 @@ function applyMemberFilter() {
         <div class="member-row-sub">${m.phone} · ${[m.hometown, m.district].filter(Boolean).join(', ')} · CNIC: ${m.cnic||'—'} · Enrolled: ${m.enrolled}</div>
       </div>
       <div class="member-row-right">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-          ${m.visitsMJSR > 0 ? `<span class="badge tier-badge tier-${m.tierMJSR.replace(' ','')}" style="font-size:10px;">MJSR: ${m.tierMJSR}</span>` : ''}
-          ${m.visitsGV   > 0 ? `<span class="badge tier-badge tier-${m.tierGV.replace(' ','')}  " style="font-size:10px;">GV: ${m.tierGV}</span>` : ''}
-        </div>
-        <span style="font-size:10px;color:${m.active==='Active'?'#166534':'#dc2626'};margin-top:2px;">${m.active}</span>
+        <span style="font-size:10px;color:${m.active==='Active'?'#166534':'#dc2626'};font-weight:600;">${m.active}</span>
       </div>
       <div style="display:flex;gap:6px;margin-top:8px;">
         <button class="btn btn-outline btn-sm" onclick='openEditMember(${JSON.stringify({memberID:m.memberID,name:m.name,phone:m.phone,email:m.email,cnic:m.cnic,hometown:m.hometown,district:m.district,province:m.province,notes:m.notes})})'>Edit Profile</button>
         <button class="btn btn-sm" style="${m.active==='Active' ? 'background:rgba(192,57,43,0.15);color:#f87171;border:1px solid rgba(192,57,43,0.4);' : 'background:rgba(26,107,74,0.15);color:#4ade80;border:1px solid rgba(74,222,128,0.4);'}" onclick="toggleMemberStatus('${m.memberID}','${m.name}','${m.active}')">${m.active==='Active' ? 'Block' : 'Unblock'}</button>
       </div>
     </div>`).join('');
-
-  document.getElementById('memberPagination').innerHTML = '';
 }
 
 // ===== FRAUD REVIEW =====
