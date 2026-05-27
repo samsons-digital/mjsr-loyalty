@@ -1415,6 +1415,9 @@ async function enrollMember() {
 }
 
 // ===== DASHBOARD =====
+const DASH_CACHE_KEY = 'mjsr_dash_cache';
+const DASH_PIN_KEY   = 'mjsr_dash_pin';
+
 async function loadDashboard() {
   const pin = document.getElementById('dashPin').value.trim();
   if (!pin) { document.getElementById('dashPinErr').textContent = 'Please enter a PIN.'; return; }
@@ -1430,30 +1433,55 @@ async function loadDashboard() {
     return;
   }
 
-  // Step 2: show panel immediately with skeleton loaders
+  // PIN valid — store it for background refresh
+  sessionStorage.setItem(DASH_PIN_KEY, pin);
+
+  // Step 2: show panel immediately
   document.getElementById('dashPinGate').style.display = 'none';
   document.getElementById('dashContent').style.display  = 'block';
 
-  // Show loading skeletons while data loads
-  const sg = document.getElementById('statGrid');
-  sg.innerHTML = ['Total Members','Visits This Year','Total Points','Points This Year','MJSR Visits','GV Visits']
-    .map(lbl => `<div class="stat-card"><div class="stat-card-val" style="color:#E2E6EF;background:#E2E6EF;border-radius:4px;width:60px;">&nbsp;</div><div class="stat-card-lbl">${lbl}</div></div>`).join('');
+  // Step 3: if cached data exists show it instantly
+  const cached = sessionStorage.getItem(DASH_CACHE_KEY);
+  if (cached) {
+    try {
+      renderDashboard(JSON.parse(cached));
+      document.getElementById('dashAlert').innerHTML =
+        '<div style="text-align:right;padding:4px 8px;font-size:11px;color:#9CA3AF;"><span class="loader" style="width:10px;height:10px;border-width:1.5px;margin-right:4px;"></span>Refreshing...</div>';
+    } catch(e) {}
+  } else {
+    // No cache — show skeletons
+    const sg = document.getElementById('statGrid');
+    sg.innerHTML = ['Total Members','Visits This Year','Total Points','Points This Year','MJSR Visits','GV Visits']
+      .map(lbl => `<div class="stat-card"><div class="stat-card-val" style="color:#E2E6EF;background:#E2E6EF;border-radius:4px;width:60px;">&nbsp;</div><div class="stat-card-lbl">${lbl}</div></div>`).join('');
+    ['tierChart','districtChart','activityChart','monthChart'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = '<div style="text-align:center;padding:20px;color:#9CA3AF;font-size:12px;"><span class="loader"></span></div>';
+    });
+    document.getElementById('dashAlert').innerHTML =
+      '<div style="text-align:center;padding:10px;color:#6B7280;font-size:13px;"><span class="loader"></span> Loading dashboard data...</div>';
+  }
 
-  ['tierChart','districtChart','activityChart','monthChart'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = '<div style="text-align:center;padding:20px;color:#9CA3AF;font-size:12px;"><span class="loader"></span></div>';
-  });
+  // Step 4: fetch fresh data in background
+  fetchDashboardData(pin);
+}
 
-  // Step 3: load full dashboard data — show status so staff know it is working
-  document.getElementById('dashAlert').innerHTML = '<div style="text-align:center;padding:10px;color:#6B7280;font-size:13px;"><span class="loader"></span> Loading dashboard data...</div>';
-
+async function fetchDashboardData(pin) {
   try {
     const res = await api({ action: 'DASHBOARD', pin });
     document.getElementById('dashAlert').innerHTML = '';
     if (!res.ok) { showAlert('dashAlert','error', res.error); return; }
+    // Cache the result
+    sessionStorage.setItem(DASH_CACHE_KEY, JSON.stringify(res));
     renderDashboard(res);
   } catch(e) {
-    showAlert('dashAlert','error','Dashboard load failed: ' + e.toString() + '. Please refresh and try again.');
+    // If cached data is showing, just show a subtle warning not a full error
+    const cached = sessionStorage.getItem(DASH_CACHE_KEY);
+    if (cached) {
+      document.getElementById('dashAlert').innerHTML =
+        '<div style="text-align:center;padding:6px;font-size:11px;color:#9CA3AF;">Showing cached data — could not refresh. <button onclick="fetchDashboardData(sessionStorage.getItem(DASH_PIN_KEY))" style="color:var(--gold);background:none;border:none;cursor:pointer;font-size:11px;text-decoration:underline;">Retry</button></div>';
+    } else {
+      showAlert('dashAlert','error','Dashboard load failed. Please refresh and try again.');
+    }
   }
 }
 
