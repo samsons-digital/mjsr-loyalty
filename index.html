@@ -709,7 +709,18 @@
       <div class="search-row">
         <input type="text" id="memberSearch" placeholder="Search by name, phone, district..." class="staff-input" style="margin-bottom:0;">
         <button class="btn btn-outline btn-sm" onclick="searchMembers()">Search</button>
-        <button class="btn btn-outline btn-sm" onclick="loadAdminMembers()">All</button>
+        <button class="btn btn-outline btn-sm" onclick="allMembersCache=[];document.getElementById('memberDupFilter').value='all';document.getElementById('memberFilterBadge').textContent='';loadAdminMembers()">All</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:#6B7280;font-weight:500;">Filter:</span>
+        <select id="memberDupFilter" class="staff-input" style="margin-bottom:0;width:auto;flex:1;max-width:280px;" onchange="applyMemberFilter()">
+          <option value="all">All Members</option>
+          <option value="sim_name">Similar names (possible duplicates)</option>
+          <option value="sim_phone">Similar phone numbers (1-2 digit difference)</option>
+          <option value="dup_cnic">Duplicate CNIC numbers</option>
+          <option value="sim_all">All near-duplicate checks</option>
+        </select>
+        <div id="memberFilterBadge" style="font-size:12px;color:#dc2626;font-weight:500;"></div>
       </div>
       <div id="memberList"></div>
       <div id="memberPagination" style="display:flex;gap:8px;justify-content:center;margin-top:12px;"></div>
@@ -1636,6 +1647,8 @@ async function loadAdminMembers(page = 1) {
     if (!res.ok) return false;
 
     adminPage = page;
+    // Cache for duplicate filter
+    cacheMembersForFilter(res.members);
     const list = document.getElementById('memberList');
     list.innerHTML = res.members.map(m => `
       <div class="member-row">
@@ -2089,6 +2102,118 @@ async function toggleMemberStatus(memberID, memberName, currentStatus) {
   }
 }
 
+
+
+// ===== MEMBER DUPLICATE FILTER =====
+let allMembersCache = [];
+
+// Store all members when loaded
+const _origLoadAdminMembers = loadAdminMembers;
+async function loadAdminMembersWithCache(page = 1) {
+  const result = await _origLoadAdminMembers(page);
+  return result;
+}
+
+function cacheMembersForFilter(members) {
+  // Merge into cache — keep unique by memberID
+  for (const m of members) {
+    if (!allMembersCache.find(x => x.memberID === m.memberID)) {
+      allMembersCache.push(m);
+    }
+  }
+}
+
+function simName(a, b) {
+  // Strip trailing numbers from names and compare base
+  const base = s => s.toLowerCase().replace(/\s+/g,'').replace(/\d+$/,'');
+  const ba = base(a), bb = base(b);
+  if (ba === bb && a !== b) return true;
+  // Also check if one name contains the other (min 4 chars)
+  if (ba.length >= 4 && bb.length >= 4) {
+    if (ba.includes(bb) || bb.includes(ba)) return true;
+  }
+  return false;
+}
+
+function simPhone(a, b) {
+  // Compare normalised phones — flag if differ by 1-2 digits
+  const na = a.replace(/\D/g,''), nb = b.replace(/\D/g,'');
+  if (na === nb) return false; // exact match (same person)
+  if (na.length !== nb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < na.length; i++) {
+    if (na[i] !== nb[i]) diff++;
+    if (diff > 2) return false;
+  }
+  return diff >= 1 && diff <= 2;
+}
+
+function dupCNIC(a, b) {
+  if (!a || !b || a.trim() === '' || b.trim() === '') return false;
+  return a.trim() === b.trim();
+}
+
+function applyMemberFilter() {
+  const filter = document.getElementById('memberDupFilter').value;
+  const badge  = document.getElementById('memberFilterBadge');
+
+  if (filter === 'all') {
+    badge.textContent = '';
+    loadAdminMembers();
+    return;
+  }
+
+  if (allMembersCache.length === 0) {
+    badge.textContent = 'Load all members first using the All button';
+    return;
+  }
+
+  const flagged = new Set();
+
+  for (let i = 0; i < allMembersCache.length; i++) {
+    for (let j = i + 1; j < allMembersCache.length; j++) {
+      const a = allMembersCache[i], b = allMembersCache[j];
+      let hit = false;
+      if ((filter === 'sim_name' || filter === 'sim_all') && simName(a.name, b.name)) hit = true;
+      if ((filter === 'sim_phone'|| filter === 'sim_all') && simPhone(a.phone, b.phone)) hit = true;
+      if ((filter === 'dup_cnic' || filter === 'sim_all') && dupCNIC(a.cnic, b.cnic)) hit = true;
+      if (hit) { flagged.add(a.memberID); flagged.add(b.memberID); }
+    }
+  }
+
+  const results = allMembersCache.filter(m => flagged.has(m.memberID));
+  badge.textContent = results.length + ' suspicious member' + (results.length !== 1 ? 's' : '') + ' found';
+
+  const list = document.getElementById('memberList');
+  if (results.length === 0) {
+    list.innerHTML = '<div style="text-align:center;padding:24px;color:#6B7280;font-size:13px;">No near-duplicates found for this filter.</div>';
+    document.getElementById('memberPagination').innerHTML = '';
+    return;
+  }
+
+  // Render with red highlight on flagged rows
+  list.innerHTML = results.map(m => `
+    <div class="member-row" style="border-left:3px solid #dc2626;background:#fff5f5;">
+      <div class="member-row-avatar" style="background:linear-gradient(135deg,#dc2626,#991b1b);">${m.name.charAt(0).toUpperCase()}</div>
+      <div class="member-row-info">
+        <div class="member-row-name">${m.name}</div>
+        <div class="member-row-sub">${m.phone} · ${[m.hometown, m.district].filter(Boolean).join(', ')} · CNIC: ${m.cnic||'—'} · Enrolled: ${m.enrolled}</div>
+      </div>
+      <div class="member-row-right">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          ${m.visitsMJSR > 0 ? `<span class="badge tier-badge tier-${m.tierMJSR.replace(' ','')}" style="font-size:10px;">MJSR: ${m.tierMJSR}</span>` : ''}
+          ${m.visitsGV   > 0 ? `<span class="badge tier-badge tier-${m.tierGV.replace(' ','')}  " style="font-size:10px;">GV: ${m.tierGV}</span>` : ''}
+        </div>
+        <span style="font-size:10px;color:${m.active==='Active'?'#166534':'#dc2626'};margin-top:2px;">${m.active}</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button class="btn btn-outline btn-sm" onclick='openEditMember(${JSON.stringify({memberID:m.memberID,name:m.name,phone:m.phone,email:m.email,cnic:m.cnic,hometown:m.hometown,district:m.district,province:m.province,notes:m.notes})})'>Edit Profile</button>
+        <button class="btn btn-sm" style="${m.active==='Active' ? 'background:rgba(192,57,43,0.15);color:#f87171;border:1px solid rgba(192,57,43,0.4);' : 'background:rgba(26,107,74,0.15);color:#4ade80;border:1px solid rgba(74,222,128,0.4);'}" onclick="toggleMemberStatus('${m.memberID}','${m.name}','${m.active}')">${m.active==='Active' ? 'Block' : 'Unblock'}</button>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('memberPagination').innerHTML = '';
+}
 
 // ===== FRAUD REVIEW =====
 const FRAUD_PIN = '9999';
