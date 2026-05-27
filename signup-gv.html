@@ -6,25 +6,25 @@
 <title>Join the Loyalty Programme — Green Valley Adventure Park</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --gold:#b8922e; --gold-light:#d4aa50; --navy:#1a2744; --navy-mid:#1e2f52; --cream:#f5f3ee; }
+  :root { --gold:#b8922e; --gold-light:#d4aa50; --navy:#ffffff; --navy-mid:#ffffff; --cream:#F7F5F0; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:'DM Sans',sans-serif; background:var(--navy); color:var(--cream); min-height:100vh; }
+  body { font-family:'DM Sans',sans-serif; background: #F7F5F0; color:#1a2744; min-height:100vh; }
 
   .hero {
-    background:linear-gradient(160deg, #0d1a2e 0%, var(--navy) 40%, #1e2f52 100%);
+    background: #F7F5F0 40%, #ffffff 100%);
     padding:40px 20px 32px;
     text-align:center;
     border-bottom:2px solid var(--gold);
   }
   .resort-badge { display:inline-flex; align-items:center; gap:8px; background:rgba(184,146,46,0.1); border:1px solid rgba(184,146,46,0.3); border-radius:20px; padding:6px 16px; margin-bottom:20px; font-size:12px; color:var(--gold); text-transform:uppercase; letter-spacing:1.5px; }
-  .hero h1 { font-family:'Cormorant Garamond',serif; font-size:clamp(28px,6vw,44px); font-weight:700; color:var(--cream); line-height:1.15; }
+  .hero h1 { font-family:'Cormorant Garamond',serif; font-size:clamp(28px,6vw,44px); font-weight:700; color:#1a2744; line-height:1.15; }
   .hero h1 span { color:var(--gold); }
-  .hero-sub { color:rgba(245,243,238,0.6); font-size:14px; margin-top:10px; max-width:400px; margin-left:auto; margin-right:auto; line-height:1.6; }
+  .hero-sub { color:#4b5563; font-size:14px; margin-top:10px; max-width:400px; margin-left:auto; margin-right:auto; line-height:1.6; }
 
   .tier-strip { display:flex; justify-content:center; gap:10px; padding:20px; flex-wrap:wrap; }
   .tier-pill { display:flex; align-items:center; gap:6px; padding:8px 16px; border-radius:20px; font-size:12px; font-weight:600; border:1px solid; }
   .tier-pill.bronze { background:rgba(205,127,50,0.15); border-color:#cd7f32; color:#e0a060; }
-  .tier-pill.silver { background:rgba(156,163,175,0.15); border-color:#9ca3af; color:#d1d5db; }
+  .tier-pill.silver { background:rgba(156,163,175,0.15); border-color:#6b7280; color:#6b7280; }
   .tier-pill.gold   { background:rgba(184,146,46,0.15);  border-color:#b8922e; color:#d4aa50; }
   .tier-dot { width:8px; height:8px; border-radius:50%; }
   .tier-dot.bronze { background:#cd7f32; }
@@ -32,28 +32,28 @@
   .tier-dot.gold   { background:#b8922e; }
 
   .form-wrap { max-width:480px; margin:0 auto; padding:24px 20px 40px; }
-  .card { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); border-radius:14px; padding:28px; }
+  .card { background:#F7F5F0; border:1px solid #e2e6ef; border-radius:14px; padding:28px; }
   .card-title { font-family:'Cormorant Garamond',serif; font-size:20px; color:var(--gold); margin-bottom:20px; }
 
   .form-group { margin-bottom:14px; }
   .form-group label { display:block; font-size:11px; font-weight:500; text-transform:uppercase; letter-spacing:0.8px; color:var(--gold); opacity:0.9; margin-bottom:6px; }
   .form-group input, .form-group select {
     width:100%; padding:11px 14px;
-    background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);
-    border-radius:8px; color:var(--cream);
+    background:#F7F5F0; border:1px solid #e2e6ef;
+    border-radius:8px; color:#1a2744;
     font-family:'DM Sans',sans-serif; font-size:14px;
     transition:border-color 0.2s;
   }
-  .form-group input:focus, .form-group select:focus { outline:none; border-color:var(--gold); background:rgba(255,255,255,0.09); }
-  .form-group input::placeholder { color:rgba(245,243,238,0.25); }
-  .form-group select option { background:var(--navy); }
-  .optional-badge { font-size:10px; color:rgba(245,243,238,0.35); font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px; }
+  .form-group input:focus, .form-group select:focus { outline:none; border-color:var(--gold); background:#e2e6ef; }
+  .form-group input::placeholder { color:#6b7280; }
+  .form-group select option { background:#FFFFFF; }
+  .optional-badge { font-size:10px; color:#6b7280; font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px; }
 
   .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 
   .btn-submit {
     width:100%; padding:14px; margin-top:8px;
-    background:linear-gradient(135deg, var(--gold), #a07828);
+    background: #F7F5F0, #a07828);
     border:none; border-radius:10px; color:var(--navy);
     font-family:'DM Sans',sans-serif; font-size:15px; font-weight:700;
     cursor:pointer; transition:all 0.2s; letter-spacing:0.3px;
@@ -61,7 +61,7 @@
   .btn-submit:hover { transform:translateY(-1px); filter:brightness(1.1); }
   .btn-submit:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
 
-  .privacy-note { font-size:11px; color:rgba(245,243,238,0.35); text-align:center; margin-top:14px; line-height:1.6; }
+  .privacy-note { font-size:11px; color:#6b7280; text-align:center; margin-top:14px; line-height:1.6; }
 
   .alert { padding:14px 16px; border-radius:10px; margin-bottom:16px; font-size:13px; }
   .alert-success { background:rgba(26,107,74,0.2); border:1px solid rgba(26,107,74,0.5); color:#4ade80; }
@@ -78,7 +78,7 @@
   .loader { display:inline-block; width:16px; height:16px; border:2px solid rgba(26,39,68,0.3); border-top-color:var(--navy); border-radius:50%; animation:spin 0.6s linear infinite; vertical-align:middle; margin-right:6px; }
   @keyframes spin { to { transform:rotate(360deg); } }
 
-  .footer-brand { text-align:center; padding:20px; color:rgba(245,243,238,0.25); font-size:11px; }
+  .footer-brand { text-align:center; padding:20px; color:#6b7280; font-size:11px; }
 </style>
 </head>
 <body>
@@ -104,13 +104,13 @@
     <!-- Success state -->
     <div class="success-card" id="successCard">
       <div class="success-icon">🎉</div>
-      <div style="font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--cream);margin-bottom:6px;">Welcome aboard!</div>
-      <div style="color:rgba(245,243,238,0.6);font-size:13px;margin-bottom:16px;">Your Member ID</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:22px;color:#1a2744;margin-bottom:6px;">Welcome aboard!</div>
+      <div style="color:#4b5563;font-size:13px;margin-bottom:16px;">Your Member ID</div>
       <div class="success-id" id="successID">LM-00000</div>
-      <div style="color:rgba(245,243,238,0.5);font-size:13px;margin-top:16px;margin-bottom:8px;">Your one-time welcome discount code</div>
+      <div style="color:#6b7280;font-size:13px;margin-top:16px;margin-bottom:8px;">Your one-time welcome discount code</div>
       <div class="success-code" id="successCode">WELCOME-000-XXXX</div>
-      <div style="color:rgba(245,243,238,0.4);font-size:12px;margin-top:12px;line-height:1.6;">Show this code to staff at the gate on your next visit.<br>Check your email for your welcome message.</div>
-      <div style="margin-top:20px;padding:14px;background:rgba(255,255,255,0.04);border-radius:8px;font-size:12px;color:rgba(245,243,238,0.5);">Give your <strong style="color:var(--gold);">phone number</strong> at the gate on every future visit to claim your loyalty discount automatically.</div>
+      <div style="color:#6b7280;font-size:12px;margin-top:12px;line-height:1.6;">Show this code to staff at the gate on your next visit.<br>Check your email for your welcome message.</div>
+      <div style="margin-top:20px;padding:14px;background:#F7F5F0;border-radius:8px;font-size:12px;color:#6b7280;">Give your <strong style="color:var(--gold);">phone number</strong> at the gate on every future visit to claim your loyalty discount automatically.</div>
     </div>
 
     <!-- Form state -->
