@@ -1444,13 +1444,16 @@ async function loadDashboard() {
     if (el) el.innerHTML = '<div style="text-align:center;padding:20px;color:#9CA3AF;font-size:12px;"><span class="loader"></span></div>';
   });
 
-  // Step 3: load full dashboard data
+  // Step 3: load full dashboard data — show status so staff know it is working
+  document.getElementById('dashAlert').innerHTML = '<div style="text-align:center;padding:10px;color:#6B7280;font-size:13px;"><span class="loader"></span> Loading dashboard data...</div>';
+
   try {
     const res = await api({ action: 'DASHBOARD', pin });
+    document.getElementById('dashAlert').innerHTML = '';
     if (!res.ok) { showAlert('dashAlert','error', res.error); return; }
     renderDashboard(res);
   } catch(e) {
-    showAlert('dashAlert','error','Could not load dashboard data.');
+    showAlert('dashAlert','error','Dashboard load failed: ' + e.toString() + '. Please refresh and try again.');
   }
 }
 
