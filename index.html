@@ -2190,22 +2190,61 @@ async function applyMemberFilter() {
     allMembersCache = allMembersCache.concat(res.members);
   }
 
-  // All loaded — run analysis
+  // All loaded — run analysis using pre-indexed maps for O(n) performance
   badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Analysing ' + allMembersCache.length + ' members...';
   list.innerHTML  = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Running duplicate checks...</div>';
-
-  // Yield to let browser render the loading message before the loop
-  await new Promise(r => setTimeout(r, 80));
+  await new Promise(r => setTimeout(r, 50));
 
   const flagged = new Set();
-  for (let i = 0; i < allMembersCache.length; i++) {
-    for (let j = i + 1; j < allMembersCache.length; j++) {
-      const a = allMembersCache[i], b = allMembersCache[j];
-      let hit = false;
-      if ((filter === 'sim_name'  || filter === 'sim_all') && simName(a.name, b.name))   hit = true;
-      if ((filter === 'sim_phone' || filter === 'sim_all') && simPhone(a.phone, b.phone)) hit = true;
-      if ((filter === 'dup_cnic'  || filter === 'sim_all') && dupCNIC(a.cnic, b.cnic))   hit = true;
-      if (hit) { flagged.add(a.memberID); flagged.add(b.memberID); }
+  const members = allMembersCache;
+
+  // --- Similar names: strip trailing digits, group by base name ---
+  if (filter === 'sim_name' || filter === 'sim_all') {
+    const nameMap = {};
+    for (const m of members) {
+      const key = m.name.toLowerCase().replace(/\s+/g,'').replace(/\d+$/, '');
+      if (!nameMap[key]) nameMap[key] = [];
+      nameMap[key].push(m.memberID);
+    }
+    for (const ids of Object.values(nameMap)) {
+      if (ids.length > 1) ids.forEach(id => flagged.add(id));
+    }
+  }
+
+  // --- Duplicate CNIC: group by CNIC value ---
+  if (filter === 'dup_cnic' || filter === 'sim_all') {
+    const cnicMap = {};
+    for (const m of members) {
+      const key = (m.cnic || '').trim();
+      if (!key) continue;
+      if (!cnicMap[key]) cnicMap[key] = [];
+      cnicMap[key].push(m.memberID);
+    }
+    for (const ids of Object.values(cnicMap)) {
+      if (ids.length > 1) ids.forEach(id => flagged.add(id));
+    }
+  }
+
+  // --- Similar phones: 1-2 digit difference ---
+  // Group by first 8 digits (prefix) to reduce comparisons dramatically
+  if (filter === 'sim_phone' || filter === 'sim_all') {
+    const phoneGroups = {};
+    for (const m of members) {
+      const norm = (m.phone || '').replace(/\D/g, '');
+      if (norm.length < 8) continue;
+      const prefix = norm.slice(0, 8); // group by first 8 digits
+      if (!phoneGroups[prefix]) phoneGroups[prefix] = [];
+      phoneGroups[prefix].push({ id: m.memberID, norm });
+    }
+    for (const group of Object.values(phoneGroups)) {
+      for (let i = 0; i < group.length; i++) {
+        for (let j = i + 1; j < group.length; j++) {
+          if (simPhone(group[i].norm, group[j].norm)) {
+            flagged.add(group[i].id);
+            flagged.add(group[j].id);
+          }
+        }
+      }
     }
   }
 
