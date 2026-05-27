@@ -2157,55 +2157,54 @@ async function applyMemberFilter() {
   const filter = document.getElementById('memberDupFilter').value;
   const badge  = document.getElementById('memberFilterBadge');
   const list   = document.getElementById('memberList');
+  document.getElementById('memberPagination').style.display = 'none';
+  document.getElementById('memberPagination').innerHTML = '';
 
   if (filter === 'all') {
     badge.textContent = '';
+    allMembersCache = [];
     document.getElementById('memberPagination').style.display = '';
     loadAdminMembers();
     return;
   }
 
-  // If cache empty, auto-load ALL pages first
-  if (allMembersCache.length === 0) {
-    badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Loading all members...';
-    list.innerHTML  = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Loading all members for analysis...</div>';
-    document.getElementById('memberPagination').innerHTML = '';
+  // Always reload full member list fresh on each filter run
+  allMembersCache = [];
+  badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Loading members...';
+  list.innerHTML  = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Loading all members...</div>';
 
-    // Get first page to find total count
-    const first = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page: 1 });
-    if (!first.ok) { badge.textContent = 'Failed to load members.'; return; }
-    cacheMembersForFilter(first.members);
-    const totalMembers = first.total;
-    const pageSize     = first.pageSize || 25;
-    const totalPages   = Math.ceil(totalMembers / pageSize);
+  // Page 1 — get total and page size
+  const first = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page: 1 });
+  if (!first.ok) { badge.textContent = 'Failed to load members.'; return; }
+  allMembersCache = allMembersCache.concat(first.members);
 
-    // Load remaining pages
-    for (let p = 2; p <= totalPages; p++) {
-      badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Loading ' + (p * pageSize) + ' / ' + totalMembers + ' members...';
-      const res = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page: p });
-      if (!res.ok) break;
-      cacheMembersForFilter(res.members);
-    }
+  const totalMembers = first.total;
+  const pageSize     = first.pageSize || 25;
+  const totalPages   = Math.ceil(totalMembers / pageSize);
+
+  // Remaining pages
+  for (let p = 2; p <= totalPages; p++) {
+    badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Loading page ' + p + ' of ' + totalPages + '...';
+    const res = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page: p });
+    if (!res.ok) break;
+    allMembersCache = allMembersCache.concat(res.members);
   }
 
-  // Show loading state immediately so user sees feedback
+  // All loaded — run analysis
   badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Analysing ' + allMembersCache.length + ' members...';
   list.innerHTML  = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Running duplicate checks...</div>';
-  document.getElementById('memberPagination').innerHTML = '';
-  document.getElementById('memberPagination').style.display = 'none';
 
-  // Yield to browser to render loading state before heavy computation
-  await new Promise(r => setTimeout(r, 50));
+  // Yield to let browser render the loading message before the loop
+  await new Promise(r => setTimeout(r, 80));
 
   const flagged = new Set();
-
   for (let i = 0; i < allMembersCache.length; i++) {
     for (let j = i + 1; j < allMembersCache.length; j++) {
       const a = allMembersCache[i], b = allMembersCache[j];
       let hit = false;
-      if ((filter === 'sim_name' || filter === 'sim_all') && simName(a.name, b.name)) hit = true;
-      if ((filter === 'sim_phone'|| filter === 'sim_all') && simPhone(a.phone, b.phone)) hit = true;
-      if ((filter === 'dup_cnic' || filter === 'sim_all') && dupCNIC(a.cnic, b.cnic)) hit = true;
+      if ((filter === 'sim_name'  || filter === 'sim_all') && simName(a.name, b.name))   hit = true;
+      if ((filter === 'sim_phone' || filter === 'sim_all') && simPhone(a.phone, b.phone)) hit = true;
+      if ((filter === 'dup_cnic'  || filter === 'sim_all') && dupCNIC(a.cnic, b.cnic))   hit = true;
       if (hit) { flagged.add(a.memberID); flagged.add(b.memberID); }
     }
   }
@@ -2223,17 +2222,19 @@ async function applyMemberFilter() {
       <div class="member-row-avatar" style="background:linear-gradient(135deg,#dc2626,#991b1b);">${m.name.charAt(0).toUpperCase()}</div>
       <div class="member-row-info">
         <div class="member-row-name">${m.name}</div>
-        <div class="member-row-sub">${m.phone} · ${[m.hometown, m.district].filter(Boolean).join(', ')} · CNIC: ${m.cnic||'—'} · Enrolled: ${m.enrolled}</div>
+        <div class="member-row-sub">${m.phone} &nbsp;·&nbsp; ${[m.hometown, m.district].filter(Boolean).join(', ')} &nbsp;·&nbsp; CNIC: ${m.cnic||'—'} &nbsp;·&nbsp; Enrolled: ${m.enrolled}</div>
       </div>
       <div class="member-row-right">
-        <span style="font-size:10px;color:${m.active==='Active'?'#166534':'#dc2626'};font-weight:600;">${m.active}</span>
+        <span style="font-size:11px;font-weight:600;color:${m.active==='Active'?'#166534':'#dc2626'};">${m.active}</span>
       </div>
       <div style="display:flex;gap:6px;margin-top:8px;">
         <button class="btn btn-outline btn-sm" onclick='openEditMember(${JSON.stringify({memberID:m.memberID,name:m.name,phone:m.phone,email:m.email,cnic:m.cnic,hometown:m.hometown,district:m.district,province:m.province,notes:m.notes})})'>Edit Profile</button>
-        <button class="btn btn-sm" style="${m.active==='Active' ? 'background:rgba(192,57,43,0.15);color:#f87171;border:1px solid rgba(192,57,43,0.4);' : 'background:rgba(26,107,74,0.15);color:#4ade80;border:1px solid rgba(74,222,128,0.4);'}" onclick="toggleMemberStatus('${m.memberID}','${m.name}','${m.active}')">${m.active==='Active' ? 'Block' : 'Unblock'}</button>
+        <button class="btn btn-sm" style="${m.active==='Active' ? 'background:rgba(192,57,43,0.15);color:#f87171;border:1px solid rgba(192,57,43,0.4);' : 'background:rgba(26,107,74,0.15);color:#4ade80;border:1px solid rgba(74,222,128,0.4);'}"
+          onclick="toggleMemberStatus('${m.memberID}','${m.name}','${m.active}')">${m.active==='Active' ? 'Block' : 'Unblock'}</button>
       </div>
     </div>`).join('');
 }
+
 
 // ===== FRAUD REVIEW =====
 const FRAUD_PIN = '9999';
