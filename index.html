@@ -1419,18 +1419,38 @@ async function loadDashboard() {
   const pin = document.getElementById('dashPin').value.trim();
   if (!pin) { document.getElementById('dashPinErr').textContent = 'Please enter a PIN.'; return; }
 
-  document.getElementById('dashPinErr').textContent = 'Loading...';
+  document.getElementById('dashPinErr').textContent = 'Verifying...';
 
+  // Step 1: verify PIN instantly
   try {
-    const res = await api({ action: 'DASHBOARD', pin });
-    if (!res.ok) { document.getElementById('dashPinErr').textContent = res.error; return; }
-
-    document.getElementById('dashPinGate').style.display = 'none';
-    document.getElementById('dashContent').style.display  = 'block';
-    renderDashboard(res);
-
+    const verify = await api({ action: 'VERIFY_PIN', pin });
+    if (!verify.ok) { document.getElementById('dashPinErr').textContent = 'Invalid PIN.'; return; }
   } catch(e) {
     document.getElementById('dashPinErr').textContent = 'Connection error.';
+    return;
+  }
+
+  // Step 2: show panel immediately with skeleton loaders
+  document.getElementById('dashPinGate').style.display = 'none';
+  document.getElementById('dashContent').style.display  = 'block';
+
+  // Show loading skeletons while data loads
+  const sg = document.getElementById('statGrid');
+  sg.innerHTML = ['Total Members','Visits This Year','Total Points','Points This Year','MJSR Visits','GV Visits']
+    .map(lbl => `<div class="stat-card"><div class="stat-card-val" style="color:#E2E6EF;background:#E2E6EF;border-radius:4px;width:60px;">&nbsp;</div><div class="stat-card-lbl">${lbl}</div></div>`).join('');
+
+  ['tierChart','districtChart','activityChart','monthChart'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '<div style="text-align:center;padding:20px;color:#9CA3AF;font-size:12px;"><span class="loader"></span></div>';
+  });
+
+  // Step 3: load full dashboard data
+  try {
+    const res = await api({ action: 'DASHBOARD', pin });
+    if (!res.ok) { showAlert('dashAlert','error', res.error); return; }
+    renderDashboard(res);
+  } catch(e) {
+    showAlert('dashAlert','error','Could not load dashboard data.');
   }
 }
 
@@ -1514,17 +1534,26 @@ function barRow(label, val, max, cls) {
 function unlockAdmin() {
   const pin = document.getElementById('adminPin').value.trim();
   if (!pin) { document.getElementById('adminPinErr').textContent = 'Please enter a PIN.'; return; }
-  // Verify via first API call
+
+  // Verify PIN with a lightweight check first, then show panel immediately
   adminPIN = pin;
-  document.getElementById('adminPinErr').textContent = 'Loading...';
-  loadAdminMembers().then(ok => {
-    if (ok) {
-      document.getElementById('adminPinGate').style.display = 'none';
-      document.getElementById('adminContent').style.display = 'block';
-    } else {
+  document.getElementById('adminPinErr').textContent = 'Verifying...';
+
+  api({ action: 'VERIFY_PIN', pin }).then(res => {
+    if (!res.ok) {
       document.getElementById('adminPinErr').textContent = 'Invalid PIN.';
       adminPIN = '';
+      return;
     }
+    // PIN valid — show panel immediately, load members in background
+    document.getElementById('adminPinGate').style.display = 'none';
+    document.getElementById('adminContent').style.display = 'block';
+    document.getElementById('memberList').innerHTML = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Loading members...</div>';
+    loadAdminMembers();
+    initQRCodes();
+  }).catch(() => {
+    document.getElementById('adminPinErr').textContent = 'Connection error.';
+    adminPIN = '';
   });
 }
 
@@ -2256,7 +2285,6 @@ async function saveMemberEdit() {
 // init
 buildActivities();
 loadEnrollTierGuide();
-initQRCodes();
 </script>
 </body>
 </html>
