@@ -2165,20 +2165,26 @@ async function applyMemberFilter() {
     return;
   }
 
-  // If cache empty, auto-load all members first
+  // If cache empty, auto-load ALL pages first
   if (allMembersCache.length === 0) {
     badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Loading all members...';
     list.innerHTML  = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Loading all members for analysis...</div>';
     document.getElementById('memberPagination').innerHTML = '';
-    // Load all pages into cache
-    let page = 1, total = 999;
-    while (allMembersCache.length < total) {
-      const res = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page });
+
+    // Get first page to find total count
+    const first = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page: 1 });
+    if (!first.ok) { badge.textContent = 'Failed to load members.'; return; }
+    cacheMembersForFilter(first.members);
+    const totalMembers = first.total;
+    const pageSize     = first.pageSize || 25;
+    const totalPages   = Math.ceil(totalMembers / pageSize);
+
+    // Load remaining pages
+    for (let p = 2; p <= totalPages; p++) {
+      badge.innerHTML = '<span class="loader" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Loading ' + (p * pageSize) + ' / ' + totalMembers + ' members...';
+      const res = await api({ action: 'ADMIN_MEMBERS', pin: adminPIN, page: p });
       if (!res.ok) break;
       cacheMembersForFilter(res.members);
-      total = res.total;
-      page++;
-      if (page > 40) break; // safety cap
     }
   }
 
