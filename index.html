@@ -701,6 +701,7 @@
       <button class="tab-btn" onclick="switchTab('prices')">&#128179; Prices</button>
       <button class="tab-btn" onclick="switchTab('emails')">&#9993; Emails</button>
       <button class="tab-btn" onclick="switchTab('settings')">&#9881; Settings</button>
+      <button class="tab-btn" style="color:#dc2626;" onclick="switchTab('fraud')">&#9888; Fraud Review</button>
     </div>
 
     <!-- Members Tab -->
@@ -1076,6 +1077,46 @@
       <button class="btn btn-primary" onclick="saveSettings()" id="saveSettingsBtn" style="width:100%;padding:14px;">Save Configuration</button>
     </div>
 
+    <!-- Fraud Review Tab -->
+    <div class="tab-panel" id="tab-fraud">
+      <!-- PIN gate -->
+      <div id="fraudPinGate" style="text-align:center;padding:40px 20px;background:#FFFFFF;border:1px solid #E2E6EF;border-radius:12px;">
+        <div style="font-size:20px;font-weight:600;color:#dc2626;font-family:'Cormorant Garamond',serif;margin-bottom:8px;">&#9888; Fraud Review — Restricted Access</div>
+        <div style="font-size:13px;color:#6B7280;margin-bottom:24px;">Enter the security PIN to access fraud detection tools.</div>
+        <div style="display:flex;gap:10px;justify-content:center;max-width:340px;margin:0 auto;">
+          <input type="password" id="fraudPin" placeholder="Security PIN"
+            style="padding:10px 14px;background:#EEF0F5;border:1px solid #E2E6EF;border-radius:7px;color:#1A2744;font-family:'DM Sans',sans-serif;font-size:18px;letter-spacing:6px;text-align:center;width:160px;"
+            maxlength="8" onkeydown="if(event.key==='Enter') unlockFraud()">
+          <button class="btn btn-danger" onclick="unlockFraud()">Unlock</button>
+        </div>
+        <div id="fraudPinErr" style="color:#dc2626;font-size:12px;margin-top:10px;"></div>
+      </div>
+
+      <!-- Fraud content -->
+      <div id="fraudContent" style="display:none;">
+        <div id="fraudAlert"></div>
+
+        <!-- Summary cards -->
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;" id="fraudSummary"></div>
+
+        <!-- Filter bar -->
+        <div style="background:#FFFFFF;border:1px solid #E2E6EF;border-radius:10px;padding:16px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <div style="font-size:12px;font-weight:600;color:#dc2626;text-transform:uppercase;letter-spacing:0.8px;margin-right:4px;">&#9888; Filter</div>
+          <select id="fraudFilter" class="staff-input" style="margin-bottom:0;width:220px;" onchange="renderFraudResults()">
+            <option value="all">All Suspicious Activity</option>
+            <option value="multiday">Multiple check-ins same day</option>
+            <option value="duplicate">Duplicate phone numbers</option>
+            <option value="highpoints">Unusually high points</option>
+          </select>
+          <button class="btn btn-outline btn-sm" onclick="loadFraudData()">Refresh</button>
+          <div style="margin-left:auto;font-size:12px;color:#9CA3AF;" id="fraudCount"></div>
+        </div>
+
+        <!-- Results -->
+        <div id="fraudResults"></div>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -1125,6 +1166,7 @@ function switchTab(name) {
   if (name === 'emails') loadEmailTemplates();
   if (name === 'prices') loadPrices();
   if (name === 'submissions') loadSubmissions();
+  if (name === 'fraud') loadFraudTab();
 }
 
 // ===== API =====
@@ -2045,6 +2087,115 @@ async function toggleMemberStatus(memberID, memberName, currentStatus) {
   } catch(e) {
     alert('Connection error. Please try again.');
   }
+}
+
+
+// ===== FRAUD REVIEW =====
+const FRAUD_PIN = '9999';
+let fraudData = null;
+
+function unlockFraud() {
+  const pin = document.getElementById('fraudPin').value.trim();
+  if (!pin) { document.getElementById('fraudPinErr').textContent = 'Enter the security PIN.'; return; }
+  if (pin !== FRAUD_PIN) { document.getElementById('fraudPinErr').textContent = 'Incorrect PIN.'; return; }
+  document.getElementById('fraudPinGate').style.display = 'none';
+  document.getElementById('fraudContent').style.display = 'block';
+  loadFraudData();
+}
+
+async function loadFraudTab() {
+  // Only load if already unlocked
+  if (document.getElementById('fraudContent').style.display === 'block') loadFraudData();
+}
+
+async function loadFraudData() {
+  document.getElementById('fraudResults').innerHTML = '<div style="text-align:center;padding:24px;color:#9CA3AF;font-size:13px;"><span class="loader"></span> Analysing submissions...</div>';
+  document.getElementById('fraudSummary').innerHTML = '';
+  try {
+    const res = await api({ action: 'FRAUD_SCAN', pin: adminPIN });
+    if (!res.ok) { showAlert('fraudAlert','error', res.error); return; }
+    fraudData = res;
+    renderFraudSummary(res);
+    renderFraudResults();
+  } catch(e) {
+    showAlert('fraudAlert','error','Connection error loading fraud data.');
+  }
+}
+
+function renderFraudSummary(d) {
+  const cards = [
+    { label:'Multi-checkin Members', val: d.multiDay.length,   color:'#dc2626' },
+    { label:'Duplicate Phones',      val: d.duplicates.length, color:'#d97706' },
+    { label:'High Points Members',   val: d.highPoints.length, color:'#7c3aed' },
+  ];
+  document.getElementById('fraudSummary').innerHTML = cards.map(card => `
+    <div style="background:#FFFFFF;border:1px solid ${card.color};border-radius:10px;padding:16px;text-align:center;">
+      <div style="font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:700;color:${card.color};">${card.val}</div>
+      <div style="font-size:11px;color:#6B7280;text-transform:uppercase;letter-spacing:0.8px;margin-top:4px;">${card.label}</div>
+    </div>`).join('');
+}
+
+function renderFraudResults() {
+  if (!fraudData) return;
+  const filter = document.getElementById('fraudFilter').value;
+
+  let items = [];
+  if (filter === 'all' || filter === 'multiday')   items = items.concat(fraudData.multiDay.map(i   => ({...i, fraudType:'multiday'})));
+  if (filter === 'all' || filter === 'duplicate')  items = items.concat(fraudData.duplicates.map(i => ({...i, fraudType:'duplicate'})));
+  if (filter === 'all' || filter === 'highpoints') items = items.concat(fraudData.highPoints.map(i => ({...i, fraudType:'highpoints'})));
+
+  document.getElementById('fraudCount').textContent = items.length + ' suspicious record' + (items.length !== 1 ? 's' : '');
+
+  if (items.length === 0) {
+    document.getElementById('fraudResults').innerHTML = '<div style="text-align:center;padding:32px;background:#FFFFFF;border:1px solid #E2E6EF;border-radius:10px;color:#6B7280;font-size:13px;">No suspicious activity found for this filter.</div>';
+    return;
+  }
+
+  const typeLabels = { multiday:'Multiple same-day checkins', duplicate:'Duplicate phone number', highpoints:'Unusually high points' };
+  const typeColors = { multiday:'#dc2626', duplicate:'#d97706', highpoints:'#7c3aed' };
+
+  document.getElementById('fraudResults').innerHTML = items.map(item => `
+    <div style="background:#FFFFFF;border:1px solid #E2E6EF;border-left:4px solid ${typeColors[item.fraudType]};border-radius:10px;padding:16px;margin-bottom:10px;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <span style="font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600;background:${typeColors[item.fraudType]}22;color:${typeColors[item.fraudType]};text-transform:uppercase;letter-spacing:0.7px;">${typeLabels[item.fraudType]}</span>
+          </div>
+          <div style="font-size:15px;font-weight:600;color:#1A2744;">${item.name}</div>
+          <div style="font-size:12px;color:#6B7280;margin-top:2px;">${item.memberID} &nbsp;·&nbsp; ${item.phone} &nbsp;·&nbsp; ${item.detail}</div>
+          ${item.visits ? `<div style="font-size:12px;color:#9CA3AF;margin-top:6px;">${item.visits.map(v => `<span style="display:inline-block;background:#F7F5F0;border:1px solid #E2E6EF;border-radius:4px;padding:2px 8px;margin:2px;font-size:11px;">${v}</span>`).join('')}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn btn-sm" style="background:rgba(220,38,38,0.1);color:#dc2626;border:1px solid rgba(220,38,38,0.4);"
+            onclick="fraudBlock('${item.memberID}','${item.name}')">Block Member</button>
+          ${item.visitIDs && item.visitIDs.length ? `<button class="btn btn-sm" style="background:rgba(220,38,38,0.08);color:#dc2626;border:1px solid rgba(220,38,38,0.3);"
+            onclick="fraudDeleteVisits('${item.memberID}','${item.name}',[${item.visitIDs.map(v=>`'${v}'`).join(',')}])">Delete Submissions (${item.visitIDs.length})</button>` : ''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function fraudBlock(memberID, name) {
+  if (!confirm(`Block ${name}?\n\nThis will immediately prevent them from using the loyalty system. You can unblock from the Members tab.`)) return;
+  const res = await api({ action: 'ADMIN_TOGGLE', pin: adminPIN, memberID });
+  if (res.ok) {
+    showAlert('fraudAlert', 'error', `${name} has been blocked.`);
+    loadFraudData();
+  } else {
+    showAlert('fraudAlert', 'error', res.error);
+  }
+}
+
+async function fraudDeleteVisits(memberID, name, visitIDs) {
+  if (!confirm(`Delete ${visitIDs.length} submission(s) for ${name}?\n\nThis cannot be undone.`)) return;
+  let deleted = 0;
+  for (const vid of visitIDs) {
+    const res = await api({ action: 'DELETE_VISIT', pin: adminPIN, visitID: vid });
+    if (res.ok) deleted++;
+  }
+  showAlert('fraudAlert', deleted === visitIDs.length ? 'success' : 'error',
+    `${deleted} of ${visitIDs.length} submissions deleted for ${name}.`);
+  loadFraudData();
 }
 
 // ===== SETTINGS =====
