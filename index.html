@@ -376,7 +376,7 @@
     <div class="lyg-co">Samsons Group of Companies</div>
     <div class="lyg-title">Loyalty Portal</div>
     <div class="lyg-sub">Staff access, enter the PIN</div>
-    <div class="lyg-dots"><span class="lyg-dot"></span><span class="lyg-dot"></span><span class="lyg-dot"></span><span class="lyg-dot"></span></div>
+    <div class="lyg-dots"><span class="lyg-dot"></span><span class="lyg-dot"></span><span class="lyg-dot"></span><span class="lyg-dot"></span><span class="lyg-dot"></span><span class="lyg-dot"></span></div>
     <div class="lyg-keys">
       <button class="lyg-key" onclick="lyKey('1')">1</button><button class="lyg-key" onclick="lyKey('2')">2</button><button class="lyg-key" onclick="lyKey('3')">3</button>
       <button class="lyg-key" onclick="lyKey('4')">4</button><button class="lyg-key" onclick="lyKey('5')">5</button><button class="lyg-key" onclick="lyKey('6')">6</button>
@@ -1248,9 +1248,9 @@ var _lyPin = '', _lyBusy = false;
 function lyDots() { document.querySelectorAll('#lyGate .lyg-dot').forEach((d, i) => d.classList.toggle('on', i < _lyPin.length)); }
 function lyKey(k) {
   if (_lyBusy) return;
-  if (k === 'C') _lyPin = ''; else if (k === 'B') _lyPin = _lyPin.slice(0, -1); else if (_lyPin.length < 4) _lyPin += k;
+  if (k === 'C') _lyPin = ''; else if (k === 'B') _lyPin = _lyPin.slice(0, -1); else if (_lyPin.length < 6) _lyPin += k;
   lyDots();
-  if (_lyPin.length === 4) lySubmit();
+  if (_lyPin.length === 6) lySubmit();
 }
 async function lySubmit() {
   _lyBusy = true;
